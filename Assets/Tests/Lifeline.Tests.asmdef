@@ -1,0 +1,1 @@
+{"name":"Lifeline.Tests","references":["Lifeline.Core","Lifeline.AI"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}

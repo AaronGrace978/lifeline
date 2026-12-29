@@ -42,6 +42,30 @@ This is not a chatbot floating in space. The AI changes what the player can do, 
 
 Do not chase headset prizes or buy headset-dependent scope.
 
-## Development status
+## Play the vertical slice
 
-Repository initialized. Unity project and deterministic simulation are the next implementation steps.
+Open the repo root in **Unity 2022.3.62f1**, let Package Manager finish, open `Assets/Scenes/Dawn.unity` and press Play. The first import needs Git and network access for the pinned PICO XR SDK and Unity packages. Once built, the Android game plays offline. [Build and test on the official PICO Emulator](SMOKE_TEST.md).
+
+The station is a world-space schematic. Grab the illustrated modules on the central board, monitor the left-hand instruments, compare proposals on the right and confirm the forecast on the lower timeline. The clock waits for you.
+
+| Task | Controller | Desktop |
+| --- | --- | --- |
+| Aim | Point right controller or move its stick | Mouse, arrows or left gamepad stick |
+| Inspect / press | Tap trigger | Click, Enter or gamepad south |
+| Move | Hold trigger over a module, drag, release on green | Hold the same input while aiming |
+| Cancel grab | Secondary button | Right click, Esc or gamepad east |
+| Recenter | Primary button | R |
+
+If the emulator provides a stationary pose, deflect the stick to steer the cursor. Turn the controller more than 12 degrees after releasing the stick to resume pointing. An unavailable right controller falls back to the left.
+
+### A three-minute judging route
+
+1. **Dawn.** Compare A and B. Stage B to keep the relay. Try dragging the Scrubber from 04 onto occupied 05. Red rejects the move. Snap it to 00 and press minus once. Move Heater to 01 and press minus once. The five-unit draw now carries all six to sunrise with zero battery margin.
+2. Select a bunk. Set its blue O2 line to Off, observe the forecast, then restore Main. Amber controls route the selected module's power. Both routes stay attached when a module moves. **Apply + Run** commits exactly the displayed draft. Watch 480 simulated seconds in 40 seconds and read the score.
+3. **Whiteout.** Open the second scenario on the right and stage B. The main power and oxygen lines will fail 90 seconds in. Select BunkB and put it in standby, then add one unit to Heater. Both air lines stay on bypass. Run and watch the storm interrupt the main lines, clear at 04:30 and finish at 06:00.
+
+### Copilot
+
+Two authored proposals are ready immediately under **OFFLINE / CACHED**. For an optional live request in Unity Editor or a desktop player, launch the process with `OPENAI_API_KEY` in its environment. [Provider setup and failure checks](SMOKE_TEST.md#optional-live-provider) cover credential handling and response validation. Android uses only the cache. Live output never directly controls the flight.
+
+The implemented slice uses controller-driven panels, a fixed habitat and two scenarios. The pitch above describes the wider design. See [architecture](ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and [verification steps](SMOKE_TEST.md).
