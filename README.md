@@ -44,4 +44,20 @@ Do not chase headset prizes or buy headset-dependent scope.
 
 ## Development status
 
-Repository initialized. Unity project and deterministic simulation are the next implementation steps.
+The first playable slice uses a world-space text panel and two explicitly cached plans. Module moves are plan-driven. Direct grabbing, live model calls and emulator certification remain future work.
+
+### Play Dawn
+
+1. Open the repository root in Unity 2022.3.62f1 with Android Build Support, SDK, NDK and OpenJDK installed. Allow package resolution and generation of default settings. Enable Input System Package (New) under Player > Active Input Handling and restart if prompted.
+2. Open `Assets/Scenes/Dawn.unity` and press Play. Use the right controller stick vertically and trigger to select. Desktop alternatives are gamepad left stick and south button, or arrow keys and Enter.
+3. Load either forecast, optionally toggle relay standby, then select **Run current settings**. Loading another plan replaces edits. The eight-minute simulation takes 40 seconds at 12×. Trigger retries after the score appears.
+
+### PICO emulator smoke test
+
+This scaffold includes OpenXR and the Dawn build scene. The target-specific loader and controller profile still need configuration in the editor.
+
+- Switch to Android. Follow the official PICO emulator release's Unity integration instructions for its supported SDK, ABI and graphics settings. Install the matching PICO OpenXR support package if required by that release.
+- In XR Plug-in Management enable Android OpenXR, initialization on startup, the PICO features and controller interaction profile supplied for that runtime. Resolve OpenXR Project Validation issues. Use device-relative tracking with a centered viewer.
+- Start the official emulator, select it as the Android run device and Build And Run. Verify visible text, one selection per stick deflection, trigger confirmation, both forecasts, countdown and retry. Repeat without network access. Record emulator and package versions with results before adding hand tracking.
+
+See [architecture](ARCHITECTURE.md) and [contributing](CONTRIBUTING.md).
