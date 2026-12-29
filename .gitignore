@@ -140,3 +140,7 @@ crashlytics-build.properties
 !/Tools/CoreTests.csproj
 /Tools/bin/
 /Tools/obj/
+
+# Local Android signing material
+*.keystore
+*.jks
