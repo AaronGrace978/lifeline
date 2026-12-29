@@ -1,121 +1,185 @@
 using UnityEngine;
+using UnityEngine.UI;
+using static Lifeline.ConsoleSurface;
 
 namespace Lifeline
 {
     public sealed class DawnPanel : MonoBehaviour
     {
-        private readonly ICopilot copilot = new CachedCopilot();
         private readonly PanelInput input = new PanelInput();
-        private readonly Habitat[] starts = new Habitat[2];
-        private readonly string[] choices = new string[4];
-        private Transform head;
-        private TextMesh panel;
-        private Habitat habitat;
-        private int cursor;
-        private bool running;
+        private Camera viewer;
+        private Transform station;
+        private HabitatBoard board;
+        private Instruments displays;
+        private ConsoleSurface[] surfaces;
+        private Mission mission;
+        private ConsoleSurface pointer;
+        private RawImage ghost;
+        private Image dot;
+        private bool grabbing;
+        private bool centered;
         private float elapsed;
+        private string network = "";
 
         private void Start()
         {
-            var camera = new GameObject("Viewer").AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(.02f, .05f, .1f);
-            head = camera.transform;
-            panel = new GameObject("Mission control").AddComponent<TextMesh>();
-            panel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            panel.GetComponent<MeshRenderer>().sharedMaterial = panel.font.material;
-            panel.anchor = TextAnchor.MiddleCenter;
-            panel.alignment = TextAlignment.Center;
-            panel.fontSize = 64;
-            panel.characterSize = .007f;
-            panel.color = new Color(.65f, .95f, 1);
-            panel.transform.position = Vector3.forward * 2;
-            ResetFlight();
+            viewer = Camera.main;
+            station = new GameObject("Mission control").transform;
+            board = new HabitatBoard(station, Edit);
+            displays = new Instruments(station, Stage, Commit, ResetDraft, ChangeScenario);
+            surfaces = new[] { board.Surface, displays.Telemetry, displays.Crew, displays.Copilot, displays.Timeline };
+            pointer = new ConsoleSurface(station, "Controller reticle", 0, 0, 1, 128, 128, backing: false);
+            ghost = pointer.Art("Scrubber", 4, 20, 120, 88);
+            ghost.enabled = false;
+            pointer.Box(52, 52, 24, 24, Ink);
+            dot = pointer.Box(56, 56, 16, 16, White);
+            Open(Crisis.Dawn);
         }
 
-        private void ResetFlight()
+        private void Open(Crisis scenario)
         {
-            running = false;
             elapsed = 0;
-            cursor = 0;
-            habitat = new Habitat();
-            var plans = copilot.Propose(habitat.Copy());
-            Preview(0, plans.first);
-            Preview(1, plans.second);
-            Render();
+            mission = new Mission(scenario);
+            board.Selected = Module.Scrubber;
+            Refresh();
         }
 
-        private void Preview(int index, Plan plan)
+        private void ChangeScenario() =>
+            Open(mission.Board.Scenario == Crisis.Dawn ? Crisis.Whiteout : Crisis.Dawn);
+
+        private void ResetDraft()
         {
-            if (!plan.TryPreview(habitat, out starts[index], out var result))
-            {
-                choices[index] = "Rejected by simulation";
-                return;
-            }
-            choices[index] = plan.tradeoff + "   /   " + result.Crew + " survive";
+            if (mission.Board.Finished) Open(mission.Board.Scenario);
+            else Stage(-1);
+        }
+
+        private void Stage(int index)
+        {
+            mission.Stage(index);
+            board.Selected = Module.Scrubber;
+            Refresh();
+        }
+
+        private void Edit(Command command)
+        {
+            string rejection = mission.Edit(command);
+            Refresh();
+            board.Hint(rejection ?? "Draft updated    /    Forecast recalculated", rejection == null ? Mint : Red);
+            input.Pulse(rejection == null ? .18f : .65f);
+        }
+
+        private void Commit()
+        {
+            if (mission.Board.Finished) { ResetDraft(); return; }
+            mission.Commit();
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            displays.Draw(mission, network);
+            board.Draw(mission);
+            var h = mission.Board;
+            if (!mission.Running)
+                board.Hint("Trigger to select   /   Hold and drag to an open dock", White);
+            else if (h.Finished)
+                board.Hint($"SURVIVAL   {h.Score}/100     /     {h.Crew} of 6 crew returned", h.Crew > 0 ? Mint : Red);
+            else if (h.Storm || h.Blackout != 0 || h.Oxygen < 90 || h.Heat < 90)
+                board.Hint(h.Storm ? "DUST STORM    /    MAIN LINES DOWN" : "ALARM    /    LOW RESERVES", Red);
+            else board.Hint("Flight locked   /   Monitoring life support", Mint);
         }
 
         private void Update()
         {
-            input.Read(head, out int step, out bool select);
-            if (running)
+            input.Read(viewer);
+            if (!centered || input.Recenter)
             {
-                if (habitat.Finished)
-                {
-                    if (select) ResetFlight();
-                    return;
-                }
-                elapsed += Time.deltaTime * 12;
-                if (elapsed < 1) return;
-                while (elapsed >= 1 && !habitat.Finished)
-                {
-                    habitat.Tick();
-                    elapsed--;
-                }
-                Render();
-                return;
+                station.position = viewer.transform.position;
+                station.rotation = Quaternion.Euler(0, viewer.transform.eulerAngles.y, 0);
+                centered = true;
             }
+            if (!viewer.stereoEnabled)
+                viewer.fieldOfView = Mathf.Max(51, 2 * Mathf.Atan(.87f / viewer.aspect) * Mathf.Rad2Deg);
 
-            if (step == 0 && !select) return;
-            cursor = (cursor + step + choices.Length) % choices.Length;
-            if (select)
+            if (mission.Running && !mission.Board.Finished)
             {
-                if (cursor < 2 && starts[cursor] != null) habitat = starts[cursor].Copy();
-                if (cursor == 2) habitat.TryApply(new Command(ActionType.ToggleOperatingMode, Module.Relay));
-                if (cursor == 3) running = true;
+                elapsed += Time.deltaTime * 12;
+                if (elapsed >= 1)
+                {
+                    while (elapsed >= 1 && !mission.Board.Finished)
+                    {
+                        mission.Tick();
+                        elapsed--;
+                    }
+                    Refresh();
+                }
             }
-            Render();
+            Interact();
         }
 
-        private void Render()
+        private void Interact()
         {
-            int left = Habitat.Dawn - habitat.Seconds;
-            string text = $"L I F E L I N E      /      DAWN  {left / 60:00}:{left % 60:00}\n" +
-                $"CREW  {habitat.Crew}     POWER  {habitat.Power * 100 / Habitat.Capacity}%     " +
-                $"O2  {habitat.Oxygen}     HEAT  {habitat.Heat}\n\n";
-            for (int i = 0; i < 6; i++)
+            var ray = input.Aim;
+            var point = ray.GetPoint(1.7f);
+            Key hover = null;
+            foreach (var surface in surfaces)
+                if (surface.Hit(ray, out var hit, out hover)) { point = hit; break; }
+
+            pointer.Root.position = point - ray.direction * .06f;
+            pointer.Root.rotation = Quaternion.LookRotation(viewer.transform.forward, viewer.transform.up);
+            dot.color = hover == null ? Muted : White;
+
+            if (grabbing && input.Cancel)
             {
-                var m = (Module)i;
-                string status = habitat.Standby(m) ? "idle" : habitat.Allocation(m).ToString();
-                text += $"{m}  [{habitat.Dock(m)}]  {status}" + (i % 3 == 2 ? "\n" : "       ");
+                grabbing = false;
+                Refresh();
             }
-            text += $"Bus  {habitat.Draw}/8     /     Docks 0-3 double support efficiency\n\n";
-            if (habitat.Finished)
-                text += $"Survival  {habitat.Score}/100\n{habitat.Debrief}\nTrigger to retry";
-            else if (running)
-                text += "Simulating at 12x";
-            else
+            else if (grabbing)
             {
-                text += copilot.Source + "     /     Load a plan or run current settings\n";
-                choices[2] = "Toggle relay standby";
-                var preview = habitat.Copy();
-                while (!preview.Finished) preview.Tick();
-                choices[3] = $"Run current settings   /   {preview.Crew} survive";
-                for (int i = 0; i < choices.Length; i++)
-                    text += (cursor == i ? ">  " : "   ") + choices[i] + "\n";
-                text += "\nStick up/down    /    Trigger to select";
+                int dock = hover?.Dock ?? -1;
+                var move = new Command(ActionType.MoveModule, board.Selected, dock);
+                bool origin = mission.Board.Dock(board.Selected) == dock;
+                string error = mission.Board.Rejection(move);
+                dot.color = origin ? White : error == null ? Mint : Red;
+                ghost.color = new Color(dot.color.r, dot.color.g, dot.color.b, .8f);
+                board.Hint(origin ? "Selected    /    Drag to move or release to inspect"
+                    : error ?? $"Release to snap {board.Selected} to dock {dock}", dot.color);
+                if (input.Released)
+                {
+                    grabbing = false;
+                    if (origin) Refresh();
+                    else Edit(move);
+                }
             }
-            panel.text = text;
+            else if (input.Pressed && hover != null)
+            {
+                if (hover.Dock < 0) hover.Select();
+                else if (mission.Board.At(hover.Dock) is Module module)
+                {
+                    board.Selected = module;
+                    grabbing = true;
+                    ghost.texture = board.SelectedIcon;
+                    input.Pulse(.2f);
+                    Refresh();
+                }
+                else board.Hint("Hold a module first, then drag it here", Amber);
+            }
+            ghost.enabled = grabbing;
+            foreach (var surface in surfaces) surface.Highlight(grabbing ? null : hover);
+            if (grabbing && hover != null && hover.Dock >= 0) hover.Face.color = Color.Lerp(Ink, dot.color, .5f);
+        }
+
+        private void OnApplicationFocus(bool focus)
+        {
+            if (focus || mission == null) return;
+            grabbing = false;
+            centered = false;
+            Refresh();
+        }
+
+        private void OnDestroy()
+        {
+            if (station != null) Destroy(station.gameObject);
         }
     }
 }
