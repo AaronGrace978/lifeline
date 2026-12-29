@@ -198,9 +198,19 @@ namespace Lifeline
                 int inner = (Dock(Module.Scrubber) < 4 ? 1 : 0) + (Dock(Module.Heater) < 4 ? 1 : 0);
                 int protectedAir = (Duct(Module.BunkA) == Line.Bypass ? 1 : 0) +
                     (Duct(Module.BunkB) == Line.Bypass ? 1 : 0);
-                string choice = Scenario == Crisis.Whiteout
-                    ? $"Bypass {Load(Line.Bypass)}/4, protected O2 {protectedAir}/2"
-                    : $"Inner support {inner}/2, draw {Draw}/8";
+                string choice;
+                if (Scenario == Crisis.Whiteout)
+                {
+                    if (protectedAir < 2) choice = $"Only {protectedAir}/2 bunk O2 lines bypassed";
+                    else if (Feed(Module.Heater) != Line.Bypass || Standby(Module.Heater))
+                        choice = "Heater outside active bypass";
+                    else choice = $"Air protected, heater at {Allocation(Module.Heater)} on bypass";
+                }
+                else if (Duct(Module.BunkA) == Line.Off || Duct(Module.BunkB) == Line.Off)
+                    choice = "Bunk air disconnected";
+                else if (inner == 2) choice = $"Both supports moved inward. Draw {Draw}/8";
+                else if (Draw > 5) choice = $"Draw {Draw}/8 exceeded the 5-unit budget";
+                else choice = $"Inner support {inner}/2, draw {Draw}/8";
                 string result = FirstLoss > 0 ? $"{cause} at {FirstLoss}s" : "No crew lost";
                 if (Blackout > 0) result = $"Blackout {Blackout}s. " + result;
                 return choice + "\n" + result;

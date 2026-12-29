@@ -85,5 +85,53 @@ namespace Lifeline.Tests
             Assert.IsFalse(h.Storm);
             Assert.AreEqual(8, h.Draw);
         }
+
+        [Test]
+        public void PilotCanRepairContactByMovingSupportAndAdjustingPower()
+        {
+            var m = new Mission(Crisis.Dawn);
+            m.Stage(1);
+            Assert.AreEqual(2, m.Forecast.Crew);
+            StringAssert.Contains("exceeded", m.Forecast.Debrief);
+            var before = m.Forecast;
+            var blocked = new Command(MoveModule, Scrubber, 5);
+            Assert.AreEqual("Dock occupied", m.Board.Rejection(blocked));
+            Assert.AreEqual("Dock occupied", m.Edit(blocked));
+            Assert.AreSame(before, m.Forecast);
+            Assert.AreEqual(4, m.Board.Dock(Scrubber));
+            Assert.IsNull(m.Edit(new Command(MoveModule, Scrubber, 0)));
+            Assert.IsNull(m.Edit(new Command(SetPowerAllocation, Scrubber, 1)));
+            Assert.IsNull(m.Edit(new Command(MoveModule, Heater, 1)));
+            Assert.IsNull(m.Edit(new Command(SetPowerAllocation, Heater, 1)));
+            Assert.AreEqual(5, m.Board.Draw);
+            Assert.IsFalse(m.Board.Standby(Relay));
+            Assert.AreEqual(6, m.Forecast.Crew);
+            Assert.AreEqual(0, m.Forecast.Power);
+            Assert.AreEqual(0, m.Forecast.Blackout);
+            m.Commit();
+            for (int i = 0; i < 480; i++) m.Tick();
+            Assert.AreEqual(100, m.Board.Score);
+            StringAssert.Contains("moved inward", m.Board.Debrief);
+        }
+
+        [Test]
+        public void PilotCanRepairWhiteoutWithoutReloadingProposal()
+        {
+            var m = new Mission(Crisis.Whiteout);
+            m.Stage(1);
+            Assert.AreEqual(4, m.Forecast.Crew);
+            Assert.IsNull(m.Edit(new Command(ToggleOperatingMode, BunkB)));
+            Assert.IsNull(m.Edit(new Command(SetPowerAllocation, Heater, 2)));
+            Assert.AreEqual(6, m.Forecast.Crew);
+            Assert.IsNull(m.Edit(new Command(SetPowerAllocation, Heater, 2, Line.Main)));
+            Assert.Less(m.Forecast.Crew, 6);
+            Assert.IsNull(m.Edit(new Command(SetPowerAllocation, Heater, 2, Line.Bypass)));
+            Assert.AreEqual(6, m.Forecast.Crew);
+            Assert.IsNull(m.Edit(new Command(ToggleOperatingMode, BunkA, 0, Line.Off)));
+            StringAssert.Contains("isolated bunk", m.Forecast.Debrief);
+            Assert.IsNull(m.Edit(new Command(ToggleOperatingMode, BunkA, 0, Line.Bypass)));
+            Assert.AreEqual(6, m.Forecast.Crew);
+            Assert.AreEqual(4, m.Outcomes[1].Crew);
+        }
     }
 }

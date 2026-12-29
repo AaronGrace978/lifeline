@@ -11,20 +11,18 @@ namespace Lifeline
     {
         private bool held;
         private bool tracked;
+        private bool stickAim;
+        private Quaternion parkedRotation;
         private Vector2 cursor = new Vector2(.5f, .5f);
         public Ray Aim { get; private set; }
         public bool Pressed { get; private set; }
         public bool Released { get; private set; }
         public bool Cancel { get; private set; }
         public bool Recenter { get; private set; }
-        public bool Tracked => tracked;
 
         public void Read(Camera camera)
         {
             Transform head = camera.transform;
-            var eye = Devices.GetDeviceAtXRNode(XRNode.CenterEye);
-            if (eye.TryGetFeatureValue(Features.devicePosition, out var p)) head.localPosition = p;
-            if (eye.TryGetFeatureValue(Features.deviceRotation, out var q)) head.localRotation = q;
 
             var hand = Devices.GetDeviceAtXRNode(XRNode.RightHand);
             if (!hand.isValid) hand = Devices.GetDeviceAtXRNode(XRNode.LeftHand);
@@ -39,7 +37,17 @@ namespace Lifeline
             bool wasTracked = tracked;
             tracked = hand.TryGetFeatureValue(Features.deviceRotation, out var rotation)
                 && (!hand.TryGetFeatureValue(Features.isTracked, out bool valid) || valid);
-            if (tracked)
+            hand.TryGetFeatureValue(Features.primary2DAxis, out var axis);
+            // Some emulator input profiles publish a valid but stationary controller pose.
+            // A stick deflection takes the pointer, a deliberate wrist turn returns it.
+            if (axis.sqrMagnitude > .08f)
+            {
+                stickAim = true;
+                parkedRotation = rotation;
+            }
+            else if (tracked && stickAim && Quaternion.Angle(parkedRotation, rotation) > 12)
+                stickAim = false;
+            if (tracked && !stickAim)
             {
                 Vector3 origin = hand.TryGetFeatureValue(Features.devicePosition, out var position)
                     ? head.parent.TransformPoint(position) : head.position;
@@ -47,8 +55,7 @@ namespace Lifeline
             }
             else
             {
-                Cancel |= wasTracked;
-                hand.TryGetFeatureValue(Features.primary2DAxis, out var axis);
+                Cancel |= wasTracked && !tracked;
                 var pad = Gamepad.current;
                 if (pad != null)
                 {

@@ -25,6 +25,7 @@ assert "path: Assets/Scenes/Dawn.unity" in settings
 assert "m_TagString: MainCamera" in scene.read_text()
 # Script references for PXR_Manager, XROrigin, PXR_Loader, PXR_Settings and XR Management.
 external = {
+    "5a2a9c34df4095f47b9ca8f975175f5b",
     "fd9f82377aeb9704193bd866d119aaa5", "e0cb9aa70a22847b5925ee5f067c10a9",
     "563682312a45bbe4bbd8d243e5e14608", "1c52faa1787e89a4eaf8abdae2e6ae25",
     "d2dc886499c26824283350fa532d087d", "d236b7d11115f2143951f1e14045df39",

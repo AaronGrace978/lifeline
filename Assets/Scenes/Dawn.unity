@@ -67,6 +67,7 @@ GameObject:
   - component: {fileID: 301}
   - component: {fileID: 302}
   - component: {fileID: 303}
+  - component: {fileID: 304}
   m_Name: Viewer
   m_TagString: MainCamera
   m_IsActive: 1
@@ -97,3 +98,13 @@ Camera:
 AudioListener:
   m_GameObject: {fileID: 300}
   m_Enabled: 1
+--- !u!114 &304
+MonoBehaviour:
+  m_GameObject: {fileID: 300}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 5a2a9c34df4095f47b9ca8f975175f5b, type: 3}
+  m_Device: 0
+  m_PoseSource: 2
+  m_TrackingType: 0
+  m_UpdateType: 0
+  m_UseRelativeTransform: 0

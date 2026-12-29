@@ -11,7 +11,7 @@ namespace Lifeline
         private readonly Text[] gauges = new Text[3];
         private readonly Image[] bars = new Image[3], seats = new Image[6];
         private readonly Text load, count, warning, clock, prediction, source, eventLog;
-        private readonly Image progress;
+        private readonly Image progress, outage, casualty, battery;
         private readonly Key[] proposals = new Key[2];
         private readonly Key run, reset, swap;
 
@@ -55,7 +55,10 @@ namespace Lifeline
             var l = Timeline = new ConsoleSurface(parent, "Timeline", 0, -352, 1.82f, 920, 174, 0, -8);
             clock = l.Label("", 22, 8, 604, 45, 26, Mint);
             l.Box(22, 58, 600, 9, Plate);
+            outage = l.Box(172, 54, 300, 15, Amber);
             progress = l.Box(22, 58, 600, 9, Mint);
+            battery = l.Box(0, 49, 5, 25, Amber);
+            casualty = l.Box(0, 49, 5, 25, Red);
             prediction = l.Label("", 22, 76, 608, 88, 24, White);
             run = l.Button("", 650, 20, 248, 134, commit, 31);
             run.Label.color = Ink;
@@ -67,6 +70,12 @@ namespace Lifeline
             gauges[index].text = label + "     " + amount + " / " + max;
             bars[index].rectTransform.sizeDelta = new Vector2(336f * amount / max, 11);
             bars[index].color = amount < max / 6 ? Red : color;
+        }
+
+        private static void Mark(Image marker, int second, int duration)
+        {
+            marker.enabled = second > 0;
+            marker.rectTransform.anchoredPosition = new Vector2(22 + 600f * second / duration, -49);
         }
 
         private static string Timecode(int s) => $"{s / 60:00}:{s % 60:00}";
@@ -83,6 +92,10 @@ namespace Lifeline
             for (int i = 0; i < 6; i++) seats[i].color = i < h.Crew ? Mint : Red;
             warning.text = done ? (h.Crew == 0 ? "SIGNAL LOST" : storm ? "STORM CLEARED" : "SUNRISE")
                 : h.Storm ? "MAIN LINES DOWN\nBypass only  /  Heat -2"
+                : flight && h.Blackout > 0 ? "POWER LOST\nReserves draining"
+                : flight && storm && h.Seconds >= Habitat.StormEnd ? "MAIN RESTORED\nDust front passed"
+                : flight && (h.Heat < 90 || h.Oxygen < 90) ? "WARNING\nLow reserves"
+                : flight && !storm ? $"In flight\n{Timecode(h.Duration - h.Seconds)} to sunrise"
                 : storm ? "Dust front  01:30 - 04:30\nProtect both lines"
                 : "Six crew. 40% power.\nDawn in eight minutes.";
             eventLog.text = flight ? h.Debrief : storm
@@ -105,6 +118,9 @@ namespace Lifeline
             var f = m.Forecast;
             string phase = done ? "SURVIVAL   " + h.Score + "/100" : flight ? "LIVE   /   12x" : "DRAFT PREVIEW";
             clock.text = $"{phase}      {Timecode(h.Seconds)}  /  {Timecode(h.Duration)}";
+            outage.enabled = storm;
+            Mark(battery, f.Blackout, h.Duration);
+            Mark(casualty, f.FirstLoss, h.Duration);
             progress.rectTransform.sizeDelta = new Vector2(600f * h.Seconds / h.Duration, 9);
             prediction.text = done ? h.Debrief : flight
                 ? $"T minus {Timecode(h.Duration - h.Seconds)}     /     {h.Crew} aboard\n" +

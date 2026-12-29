@@ -107,7 +107,7 @@ namespace Lifeline
             board.Draw(mission);
             var h = mission.Board;
             if (!mission.Running)
-                board.Hint("Trigger to select   /   Hold and drag to an open dock", White);
+                board.Hint("Aim or use stick   /   Trigger selects   /   Hold and drag to move", White);
             else if (h.Finished)
                 board.Hint($"SURVIVAL   {h.Score}/100     /     {h.Crew} of 6 crew returned", h.Crew > 0 ? Mint : Red);
             else if (h.Storm || h.Blackout != 0 || h.Oxygen < 90 || h.Heat < 90)
