@@ -12,6 +12,7 @@ namespace Lifeline
         private Camera viewer;
         private Transform station;
         private HabitatBoard board;
+        private FlightEffects effects;
         private Instruments displays;
         private ConsoleSurface[] surfaces;
         private Mission mission;
@@ -29,6 +30,7 @@ namespace Lifeline
         {
             viewer = Camera.main;
             station = new GameObject("Mission control").transform;
+            effects = new FlightEffects(station);
             board = new HabitatBoard(station, Edit);
             displays = new Instruments(station, Stage, Commit, ResetDraft, ChangeScenario);
             surfaces = new[] { board.Surface, displays.Telemetry, displays.Crew, displays.Copilot, displays.Timeline };
@@ -145,6 +147,7 @@ namespace Lifeline
                 }
             }
             Interact();
+            effects.Update(mission);
         }
 
         private void Interact()
@@ -210,6 +213,7 @@ namespace Lifeline
         private void OnDestroy()
         {
             StopRequest();
+            effects?.Dispose();
             if (station != null) Destroy(station.gameObject);
         }
     }
