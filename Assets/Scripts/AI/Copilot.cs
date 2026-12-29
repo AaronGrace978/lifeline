@@ -34,7 +34,11 @@ namespace Lifeline
     // Authored opening moves. A player can always start editing immediately.
     public sealed class CachedCopilot : ICopilot
     {
-        public string Source => "OFFLINE / CACHED";
+        public string Source { get; }
+        public CachedCopilot(string reason = null)
+        {
+            Source = "OFFLINE / CACHED" + (reason == null ? "" : "\n" + reason);
+        }
 
         public (Plan first, Plan second) Propose(Habitat state)
         {

@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using static Lifeline.ConsoleSurface;
@@ -20,6 +22,8 @@ namespace Lifeline
         private bool centered;
         private float elapsed;
         private string network = "";
+        private CancellationTokenSource request;
+        private Task<ICopilot> pending;
 
         private void Start()
         {
@@ -40,8 +44,27 @@ namespace Lifeline
         {
             elapsed = 0;
             mission = new Mission(scenario);
+            StopRequest();
+#if UNITY_EDITOR || UNITY_STANDALONE
+            string key = System.Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                network = "Checking live plans...";
+                request = new CancellationTokenSource();
+                pending = LiveCopilot.FetchAsync(mission.Board.Copy(), key, request.Token);
+            }
+#endif
             board.Selected = Module.Scrubber;
             Refresh();
+        }
+
+        private void StopRequest()
+        {
+            network = "";
+            pending = null;
+            request?.Cancel();
+            request?.Dispose();
+            request = null;
         }
 
         private void ChangeScenario() =>
@@ -77,6 +100,7 @@ namespace Lifeline
 
         private void Refresh()
         {
+            if (pending != null && (mission.Edited || mission.Running)) StopRequest();
             displays.Draw(mission, network);
             board.Draw(mission);
             var h = mission.Board;
@@ -92,6 +116,12 @@ namespace Lifeline
         private void Update()
         {
             input.Read(viewer);
+            if (pending != null && pending.IsCompleted && !grabbing && !input.Pressed)
+            {
+                if (pending.Status == TaskStatus.RanToCompletion) mission.Offer(pending.Result);
+                StopRequest();
+                Refresh();
+            }
             if (!centered || input.Recenter)
             {
                 station.position = viewer.transform.position;
@@ -179,6 +209,7 @@ namespace Lifeline
 
         private void OnDestroy()
         {
+            StopRequest();
             if (station != null) Destroy(station.gameObject);
         }
     }
